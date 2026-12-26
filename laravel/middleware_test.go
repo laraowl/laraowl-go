@@ -236,3 +236,33 @@ func TestInstallPreservesHooks(t *testing.T) {
 		t.Fatal("error callback")
 	}
 }
+
+func TestAuthenticatedProfile(t *testing.T) {
+	recorder := mock(t)
+	c, err := owl.New(owl.Config{ServerURL: "https://example.invalid", Token: "test", Service: "demo"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider := c.Provider()
+	kernel := web.Kernel{Tracer: provider.Tracer("laravel"), Handler: func(r *web.Request) *web.Response {
+		r.SetRoute(web.Route{URI: "/account"})
+		owl.Identify(r.Context(), "42", "Ada Example", "ada@example.test")
+		return web.Text("ok")
+	}}
+	kernel.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/account", nil))
+	if err := provider.Shutdown(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	var user, request bool
+	for _, e := range recorder.events {
+		if e["t"] == "user" {
+			user = e["id"] == "42" && e["name"] == "Ada Example" && e["email"] == "ada@example.test"
+		}
+		if e["t"] == "request" {
+			request = e["user"] == "42"
+		}
+	}
+	if !user || !request {
+		t.Fatal(recorder.events)
+	}
+}

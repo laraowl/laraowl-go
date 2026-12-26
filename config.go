@@ -48,4 +48,4 @@ func ingestLimits() (int, time.Duration) {
 }
 
 // CaptureUser reports whether the application permits user identification.
-func CaptureUser() bool { return privacy.Capture("USER") }
+func CaptureUser() bool { return privacy.Capture("USER") && privacy.Capture("USER_ID") }

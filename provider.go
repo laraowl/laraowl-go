@@ -8,6 +8,7 @@ import (
 	"github.com/laraowl/laraowl-go/internal/metrics"
 	"github.com/laraowl/laraowl-go/internal/privacy"
 	"github.com/laraowl/laraowl-go/internal/telemetry"
+	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	sdk "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
@@ -138,7 +139,7 @@ func (x *exporter) capture(s sdk.ReadOnlySpan) {
 	if e["t"] == "request" && CaptureUser() {
 		if id := a.Get("user.id", a.Get("enduser.id", "")); id != "" && !privacy.Sensitive(id) {
 			e["user"] = id
-			r.signal("laraowl.user", attrs{"id": id}, r.start)
+			r.signal("laraowl.user", attrs{"id": id, "name": a["user.name"], "email": a["user.email"]}, r.start)
 		}
 	}
 	x.client.metrics.Merge(r.trace, r.span, r.parent, e, counts)
@@ -160,7 +161,7 @@ func (r *Request) signal(kind string, a attrs, at time.Time) string {
 		if a.Get("id", "") == "" {
 			return ""
 		}
-		e["t"], e["id"], e["name"] = "user", a["id"], "User"
+		e["t"], e["id"], e["name"], e["email"] = "user", a["id"], a["name"], a["email"]
 	case "laraowl.custom":
 		e["t"], e["name"], e["properties"] = "custom-event", a.Get("name", "Event"), a.Properties()
 	case "laraowl.notification":
@@ -186,4 +187,22 @@ func (r *Request) signal(kind string, a attrs, at time.Time) string {
 	}
 	r.client.enqueue(e)
 	return e["t"].(string)
+}
+
+// Identify attaches a typed application's authenticated profile to its request span.
+// Call this when the framework exposes only a user ID to middleware.
+func Identify(ctx context.Context, id, name, email string) {
+	if !CaptureUser() || id == "" {
+		return
+	}
+	span := trace.SpanFromContext(ctx)
+	span.SetAttributes(attribute.String("user.id", id))
+	profile := map[string]any{"t": "user", "id": id, "name": name, "email": email}
+	if privacy.User(profile) {
+		for _, k := range []string{"name", "email"} {
+			if v, ok := profile[k].(string); ok {
+				span.SetAttributes(attribute.String("user."+k, v))
+			}
+		}
+	}
 }

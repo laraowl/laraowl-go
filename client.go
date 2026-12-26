@@ -90,7 +90,7 @@ func New(cfg Config) (*Client, error) {
 }
 
 func (c *Client) enqueue(e record) {
-	if !Enabled() || !metrics.Sample(e) {
+	if !Enabled() || !metrics.Sample(e) || !privacy.User(e) {
 		return
 	}
 	privacy.Prepare(e)

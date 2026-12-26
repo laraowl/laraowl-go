@@ -16,7 +16,7 @@ func Capture(key string) bool {
 		return v == "1" || strings.EqualFold(strings.TrimSpace(v), "true")
 	}
 	switch key {
-	case "STACK", "EXCEPTION_MESSAGES", "LOG_MESSAGES", "USER", "IP", "CONTEXT", "QUERY_STRING", "HEADERS", "PAYLOAD", "SQL":
+	case "STACK", "EXCEPTION_MESSAGES", "LOG_MESSAGES", "USER", "USER_ID", "USER_NAME", "USER_EMAIL", "IP", "CONTEXT", "QUERY_STRING", "HEADERS", "PAYLOAD", "SQL":
 		return true
 	default:
 		return false // Source excerpts and future options require explicit consent.

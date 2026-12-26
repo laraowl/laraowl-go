@@ -34,7 +34,7 @@ func ReadAttrs(values []attribute.KeyValue) Attributes {
 			continue
 		}
 		switch key {
-		case "laraowl.ip", "laraowl.query", "db.query.text", "user.id", "enduser.id", "laraowl.action", "laraowl.before_middleware", "laraowl.after_middleware", "laraowl.render", "laraowl.sending", "laraowl.terminating", "laraowl.bootstrap", "http.request.body.size", "http.response.body.size", "http.request.method", "http.response.status_code", "http.route", "server.address",
+		case "laraowl.ip", "laraowl.query", "db.query.text", "user.id", "user.name", "user.email", "email", "enduser.id", "laraowl.action", "laraowl.before_middleware", "laraowl.after_middleware", "laraowl.render", "laraowl.sending", "laraowl.terminating", "laraowl.bootstrap", "http.request.body.size", "http.response.body.size", "http.request.method", "http.response.status_code", "http.route", "server.address",
 			"db.system.name", "db.operation.name", "db.collection.name", "cache.store", "cache.hit", "mail.mailer", "mail.recipients",
 			"messaging.message.id", "messaging.destination.name", "messaging.operation.type", "messaging.system", "attempt",
 			"process.exit.code", "command", "task", "task.skipped", "exception.type", "level", "log.severity", "channel", "name", "id", "queue", "count", "slug", "interval":
