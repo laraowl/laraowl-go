@@ -8,6 +8,15 @@ import (
 	"strings"
 )
 
+func hashUserID() bool {
+	return strings.EqualFold(strings.TrimSpace(os.Getenv("LARAOWL_HASH_USER_ID")), "true") || os.Getenv("LARAOWL_HASH_USER_ID") == "1"
+}
+
+// CanIdentify checks whether an identifier or an identifier-derived key can be sent.
+func CanIdentify() bool {
+	return Capture("USER") && Capture("USER_ID") && (!hashUserID() || strings.TrimSpace(os.Getenv("LARAOWL_USER_HASH_KEY")) != "")
+}
+
 // User filters both profile events and their references before buffering.
 func User(e map[string]any) bool {
 	profile := e["t"] == "user"
@@ -19,9 +28,9 @@ func User(e map[string]any) bool {
 	if !profile && id == "" {
 		return true
 	}
-	hashed := strings.EqualFold(strings.TrimSpace(os.Getenv("LARAOWL_HASH_USER_ID")), "true") || os.Getenv("LARAOWL_HASH_USER_ID") == "1"
+	hashed := hashUserID()
 	key := os.Getenv("LARAOWL_USER_HASH_KEY")
-	if !Capture("USER") || !Capture("USER_ID") || id == "" || (hashed && strings.TrimSpace(key) == "") {
+	if id == "" || !CanIdentify() {
 		delete(e, field)
 		return !profile
 	}

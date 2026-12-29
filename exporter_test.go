@@ -68,8 +68,16 @@ func TestExportContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	data, err := json.Marshal(records)
-	if err != nil || strings.Contains(string(data), "SECRET") || len(records) != 17 || c.Stats().Dropped != 0 {
+	if err != nil || !strings.Contains(string(data), "catalog:42") || strings.Contains(string(data), "SECRET") || len(records) != 17 || c.Stats().Dropped != 0 {
 		t.Fatal(err, c.Stats())
+	}
+	for _, event := range records {
+		if event["t"] == "custom-event" {
+			props, _ := json.Marshal(event["properties"])
+			if string(props) != `{"currency":"USD"}` {
+				t.Fatal("unexpected custom properties")
+			}
+		}
 	}
 	if dir := os.Getenv("OWL_CONTRACT_RUN"); dir != "" {
 		if err := os.WriteFile(filepath.Join(dir, "go.json"), data, 0600); err != nil {

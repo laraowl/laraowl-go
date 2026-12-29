@@ -87,7 +87,7 @@ func (x *exporter) capture(s sdk.ReadOnlySpan) {
 		case action == "forget":
 			action = "delete"
 		}
-		e["t"], e["type"], e["store"], e["key"] = "cache-event", action, a.Get("cache.store", "default"), "[redacted]"
+		e["t"], e["type"], e["store"], e["key"] = "cache-event", action, a.Get("cache.store", "default"), a.Get("cache.key", "[redacted]")
 	case a["db.system.name"] != "":
 		sql := strings.TrimSpace(a.Get("db.operation.name", "QUERY") + " " + a.Get("db.collection.name", ""))
 		e["t"], e["sql"], e["connection"], e["connection_type"] = "query", privacy.QueryShape(a["db.query.text"], sql), a.Get("db.system.name", "default"), a.Get("db.system.name", "default")

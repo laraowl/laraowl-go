@@ -1,7 +1,6 @@
 package telemetry
 
 import (
-	"regexp"
 	"strconv"
 	"strings"
 
@@ -35,7 +34,7 @@ func ReadAttrs(values []attribute.KeyValue) Attributes {
 		}
 		switch key {
 		case "laraowl.ip", "laraowl.query", "db.query.text", "user.id", "user.name", "user.email", "email", "enduser.id", "laraowl.action", "laraowl.before_middleware", "laraowl.after_middleware", "laraowl.render", "laraowl.sending", "laraowl.terminating", "laraowl.bootstrap", "http.request.body.size", "http.response.body.size", "http.request.method", "http.response.status_code", "http.route", "server.address",
-			"db.system.name", "db.operation.name", "db.collection.name", "cache.store", "cache.hit", "mail.mailer", "mail.recipients",
+			"db.system.name", "db.operation.name", "db.collection.name", "cache.store", "cache.key", "cache.hit", "mail.mailer", "mail.recipients",
 			"messaging.message.id", "messaging.destination.name", "messaging.operation.type", "messaging.system", "attempt",
 			"process.exit.code", "command", "task", "task.skipped", "exception.type", "level", "log.severity", "channel", "name", "id", "queue", "count", "slug", "interval":
 			if val := v.Value.Emit(); len(val) <= 512 {
@@ -65,12 +64,10 @@ func Label(v, def string) string {
 
 func (a Attributes) Get(key, def string) string { return Label(a[key], def) }
 
-var sensitive = regexp.MustCompile("(?i)password|token|secret|authorization|cookie|api[_-]?key")
-
 func (a Attributes) Properties() map[string]any {
 	props := map[string]any{}
 	for k, v := range a {
-		if key, ok := strings.CutPrefix(k, "property."); ok && Label(key, "") != "" && !sensitive.MatchString(key) && !privacy.Listed("LARAOWL_REDACT_FIELDS", key) && Label(v, "") != "" {
+		if key, ok := strings.CutPrefix(k, "property."); ok && Label(key, "") != "" && !privacy.Sensitive(key) && !privacy.Sensitive(v) && !privacy.Listed("LARAOWL_REDACT_FIELDS", key) && Label(v, "") != "" {
 			props[key] = v
 		}
 	}
