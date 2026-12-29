@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/laraowl/laraowl-go/internal/buffer"
 	"github.com/laraowl/laraowl-go/internal/metrics"
@@ -22,18 +23,21 @@ import (
 type record = map[string]any
 
 type Client struct {
-	spool      string
-	flowMu     sync.Mutex
-	stopReplay context.CancelFunc
-	replayDone chan struct{}
-	metrics    metrics.Metrics
-	release    record
-	server     string
-	config     Config
-	queue      chan []byte
-	buffered   atomic.Int64
-	sender     transport.Sender
-	pending    spool.Store
+	inventoryMu     sync.Mutex
+	inventoryDigest string
+	inventorySent   time.Time
+	spool           string
+	flowMu          sync.Mutex
+	stopReplay      context.CancelFunc
+	replayDone      chan struct{}
+	metrics         metrics.Metrics
+	release         record
+	server          string
+	config          Config
+	queue           chan []byte
+	buffered        atomic.Int64
+	sender          transport.Sender
+	pending         spool.Store
 
 	done          chan struct{}
 	mu            sync.RWMutex

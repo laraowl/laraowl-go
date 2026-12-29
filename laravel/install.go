@@ -80,6 +80,7 @@ func Install(o *framework.Options, c *owl.Client) error {
 				return nil
 			}).EveryMinute()
 		}
+		s.Call("laraowl:dependencies", func(context.Context) error { c.ReportDependencies(); return nil }).Hourly()
 		if root := os.Getenv("LARAOWL_AUDIT_ROOT"); root != "" {
 			s.Call("laraowl:security-audit", func(ctx context.Context) error {
 				cfg := config.From(ctx)
