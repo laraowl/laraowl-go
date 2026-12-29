@@ -1,5 +1,7 @@
 # LaraOwl for Go
 
+> **Upgrading to v0.2.0?** [Follow the upgrade checklist](RELEASE_NOTES.md#upgrade-from-v010). Update Community to v1.5.0 and migrate first, or confirm Cloud accepts security events and inventory. On older receivers, set both `LARAOWL_CAPTURE_SECURITY_EVENTS=false` and `LARAOWL_DEPENDENCY_MONITORING=false` before upgrading. Older servers may reject mixed batches.
+
 Trace Laravel Go requests, queries, jobs and errors in LaraOwl. The core client and Laravel adapter ship in a single Go module.
 
 **Requirements** · Go 1.27 · Tested with `go.laravel.com` v0.5.0
@@ -43,6 +45,14 @@ Laravel shuts down the provider on exit. If you manage it yourself, call `provid
 
 Stack frames can include file names and line numbers. For source excerpts, explicitly set `LARAOWL_CAPTURE_SOURCE_CODE=true` and point `LARAOWL_SOURCE_ROOT` at readable files matching the deployed build. Keep stack capture enabled. Header filtering and field redaction still apply. The payload, query and context allowlist starts empty. Set `LARAOWL_PAYLOAD_FIELDS` to approved numeric and boolean field names only.
 
+## Activity privacy
+
+Set these options in the monitored service. Each defaults to `true`. Set
+`LARAOWL_CAPTURE_CACHE_KEYS=false` to hide cache keys, `LARAOWL_CAPTURE_SERVER=false`
+to omit server names or `LARAOWL_CAPTURE_EXECUTION_IDS=false` to omit worker and
+execution identifiers. Sensitive cache keys stay redacted. Use
+`LARAOWL_CAPTURE_SQL=false` to omit SQL text. Trace and span IDs still link events.
+
 ## User profiles
 
 By default, project members can see the authenticated user's ID, name and email when available. Set these options in the monitored application before sending traffic.
@@ -60,6 +70,39 @@ Set either of the first two options to `false` to omit the profile and its reque
 Changes apply to future telemetry. Previously collected records remain until deleted or expired. Check custom logs and request fields separately.
 
 Laravel Go supplies the authenticated ID. When only the ID is available, call `owl.Identify(r.Context(), id, name, email)` in your authenticated handler with the Laravel tracer provider installed. It reads no database tables. Existing `user.id`, `user.name` and `user.email` request span attributes also work.
+
+## Dependency monitoring
+
+The Laravel Go adapter schedules `laraowl:dependencies` hourly. Keep the application's scheduler running with the deployed binary. If you use the core client directly, call `client.ReportDependencies()` periodically outside request handling.
+
+The SDK reads the Go version and linked modules using `debug.ReadBuildInfo`. It sends approved versioned modules and an omitted count. Replaced modules, private paths outside the allowlist and modules without a usable version are excluded. Module files stay local. If build information is unavailable, only runtime information may appear. Extend the built-in list with comma-separated public module paths without spaces, for example `LARAOWL_PUBLIC_PACKAGES=example.org/one,example.org/two`.
+
+| Application setting | Default | Effect |
+| --- | --- | --- |
+| `LARAOWL_DEPENDENCY_MONITORING` | `true` | Send scheduled inventory reports |
+| `LARAOWL_CAPTURE_RUNTIME_VERSIONS` | `true` | Include runtime versions in the inventory |
+| `LARAOWL_CAPTURE_DEPENDENCIES` | `true` | Include supported package versions |
+| `LARAOWL_INSTANCE_ID` | Automatic | Override the identity of this reporting instance |
+
+Leave `LARAOWL_INSTANCE_ID` unset to use the hostname. For changing hostnames, assign a stable, distinct value to each concurrent replica of the same service, such as `web-01` and `web-02`. The inventory sends a SHA-256 digest of the identifier. Avoid secrets and customer data in this value.
+
+An unchanged inventory can send a heartbeat instead of the package list for up to 24 hours. Check **Insights → Dependencies** after the first scheduled report. The receiving server matches reported versions against its local advisory feeds. Missing coverage cannot establish that an application is free of vulnerabilities.
+
+## Security events
+
+`owlweb.InstallFromEnv` and `owlweb.Install` listen for Laravel Go login success, rejected credentials, login throttling, password resets and session invalidation. The error response hook recognizes wrapped `*auth.Denial` and `*rate.TooManyAttemptsError` errors and preserves the existing application responder. Reading an existing session or returning an HTTP error alone emits no security event.
+
+Use the client passed to `owlweb.Install` for outcomes that only your application knows. For example, call this once when a second factor has actually failed.
+
+```go
+client.Security(r.Context(), owl.MFAFailed, accountID, r.IP())
+```
+
+Use empty strings for an unknown account ID or an untrusted IP. Never pass a submitted login, credentials or session IDs. The SDK accepts only the defined `owl.SecurityEvent` values.
+
+Security events contain a fixed outcome name and trace metadata. A known account ID becomes a keyed pseudonym scoped to the ingestion token. Token rotation changes the pseudonym. Disable it with `LARAOWL_CAPTURE_USER_ID=false` or `LARAOWL_CAPTURE_USER=false`. Set `LARAOWL_CAPTURE_IP=false` to omit the client address. Set `LARAOWL_CAPTURE_SECURITY_EVENTS=false` to disable automatic and manual security events. These settings are independent of project security audits.
+
+Set `LARAOWL_DETECT_TOKEN_EXPOSURE=true` to check for your project's exact `owl_ing_` key in response headers at the framework hook. This optional check skips Set-Cookie and stops after 16 KiB of header values. It emits `response.sensitive_data` without copying the matching header or reading the response body. It does not inspect files or detect arbitrary secrets. Leave it off for endpoints that intentionally return an ingestion key.
 
 ## Inspect a request
 
@@ -89,7 +132,7 @@ Register exactly one request integration per service. The framework provider use
 
 Add explicit events on a sampled OpenTelemetry span. For Go, use `trace.SpanFromContext(ctx).AddEvent("laraowl.custom", trace.WithAttributes(attribute.String("name", "InventoryChecked")))`. For `laraowl.queued`, supply `name`, `id` and `queue`. The [shared fixtures](testdata/spans.json) list supported attributes.
 
-Use static labels with ASCII letters, digits and `._:-`. Keep labels free of secrets and personal data. The projection excludes bindings, cache keys, unapproved query parameters and recipient addresses. Review the capture options before enabling them.
+Use static labels with ASCII letters, digits and `._:-`. Keep labels free of secrets and personal data. The projection excludes bindings, sensitive cache keys, unapproved query parameters and recipient addresses. Review the capture options before enabling them.
 
 ## Configuration reference
 
