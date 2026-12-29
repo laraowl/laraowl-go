@@ -5,9 +5,11 @@ import (
 	"errors"
 	"os"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	owl "github.com/laraowl/laraowl-go"
+	"github.com/laraowl/laraowl-go/internal/privacy"
 	framework "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -35,6 +37,9 @@ func Install(o *framework.Options, c *owl.Client) error {
 			previous(m, cfg)
 		}
 		m.Global.Prepend(RequestDetails{})
+		if privacy.Capture("SECURITY_EVENTS") && strings.EqualFold(os.Getenv("LARAOWL_DETECT_TOKEN_EXPOSURE"), "true") {
+			m.Global.Prepend(exposureGuard{c})
+		}
 		m.Web.Append(actionTiming{})
 		m.API.Append(actionTiming{})
 	}
@@ -46,6 +51,10 @@ func Install(o *framework.Options, c *owl.Client) error {
 		}
 	}
 	o.Listeners = append(o.Listeners, framework.ListenAtDispatch(TaskStarting), framework.ListenAtDispatch(TaskFailed), framework.ListenAtDispatch(TaskSkipped(provider.Tracer("laraowl"))))
+	if privacy.Capture("SECURITY_EVENTS") {
+		o.Listeners = append(o.Listeners, framework.ListenAtDispatch(authListener(c)))
+		o.Errors.Respond = securityResponder(c, o.Errors.Respond)
+	}
 	oldSchedule := o.Schedule
 	o.Schedule = func(ctx context.Context, s *schedule.Schedule) {
 		if oldSchedule != nil {
@@ -82,7 +91,11 @@ func Install(o *framework.Options, c *owl.Client) error {
 }
 
 type timerKey struct{}
-type phases struct{ start, end time.Time }
+type phases struct {
+	securityError atomic.Bool
+	start, end    time.Time
+	ip            string
+}
 type actionTiming struct{}
 
 func (actionTiming) Handle(r *web.Request, next web.Next) *web.Response {

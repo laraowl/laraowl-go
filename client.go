@@ -99,6 +99,7 @@ func (c *Client) enqueue(e record) {
 	if !c.closed && e["event_id"] != "" && e["trace_id"] != "" && e["span"] != "" {
 		raw, err := json.Marshal(e)
 		if err == nil && buffer.Fits(raw) {
+			maskIngestKeys(raw)
 			size := int64(len(raw))
 			if c.buffered.Add(size) <= 16<<20 {
 				select {

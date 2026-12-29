@@ -228,7 +228,7 @@ func TestInstallPreservesHooks(t *testing.T) {
 	}
 	m := &framework.Middleware{}
 	opts.Middleware(m, &config.Config{})
-	if len(m.Global) != 1 || len(m.Web) != 1 || len(m.API) != 1 || len(opts.Listeners) != 3 || opts.Schedule == nil {
+	if len(m.Global) != 1 || len(m.Web) != 1 || len(m.API) != 1 || len(opts.Listeners) != 4 || opts.Schedule == nil {
 		t.Fatal("missing hooks")
 	}
 	opts.Errors.Report(context.Background(), errors.New("test"))

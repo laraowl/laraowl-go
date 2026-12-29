@@ -10,6 +10,7 @@ import (
 	"time"
 
 	laraowl "github.com/laraowl/laraowl-go"
+	"github.com/laraowl/laraowl-go/internal/privacy"
 	"go.laravel.com/web"
 )
 
@@ -72,6 +73,9 @@ type RequestDetails struct{}
 
 func (RequestDetails) Handle(r *web.Request, next web.Next) *web.Response {
 	clock := &phases{start: time.Now()}
+	if privacy.Capture("SECURITY_EVENTS") && privacy.Capture("IP") {
+		clock.ip = r.IP()
+	}
 	r.Request = r.Request.WithContext(context.WithValue(r.Context(), timerKey{}, clock))
 	response := next(r)
 	if !clock.end.IsZero() {

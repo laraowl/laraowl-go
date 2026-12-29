@@ -182,3 +182,19 @@ func TestPrivateDiagnosticsBeforeQueue(t *testing.T) {
 		t.Fatal("headers escaped")
 	}
 }
+
+func TestMaskIngestKeys(t *testing.T) {
+	token := "owl_ing_" + strings.Repeat("a", 48)
+	raw, _ := json.Marshal([]any{map[string]string{"a": "á_" + token + "_prod", "b": "owl_ing_?" + token, "c": "owl_ing_short"}})
+	maskIngestKeys(raw)
+	if !json.Valid(raw) || strings.Contains(string(raw), token) || !strings.Contains(string(raw), "owl_ing_short") {
+		t.Fatal("invalid key masking")
+	}
+}
+func BenchmarkMaskNormalRecord(b *testing.B) {
+	raw := []byte(strings.Repeat("orders-service ", 70))
+	b.ReportAllocs()
+	for b.Loop() {
+		maskIngestKeys(raw)
+	}
+}
