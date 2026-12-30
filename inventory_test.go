@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"runtime/debug"
 	"strings"
 	"testing"
@@ -55,5 +57,28 @@ func TestDependencyDelivery(t *testing.T) {
 	a, b := rows[0].Payload.Inventory, rows[1].Payload.Inventory
 	if len(a.Digest) != 64 || len(a.Instance) != 64 || len(a.Items) == 0 || a.Digest != b.Digest || b.Items != nil {
 		t.Fatal("bad inventory heartbeat")
+	}
+}
+
+func TestPublicInventoryDiscovery(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("GOMODCACHE", root)
+	t.Setenv("GOPRIVATE", "corp.invalid")
+	t.Setenv("LARAOWL_EXCLUDE_PACKAGES", "golang.org/x/net")
+	t.Setenv("LARAOWL_PUBLIC_PACKAGES", "corp.invalid/a, golang.org/x/net")
+	dir := filepath.Join(root, "cache/download/sumdb/sum.golang.org/lookup/example.org")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "lib@v1.2.3"), []byte("123\nexample.org/lib v1.2.3 h1:example\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	info := &debug.BuildInfo{Deps: []*debug.Module{{Path: "example.org/lib", Version: "v1.2.3", Sum: "h1:example"}, {Path: "corp.invalid/a", Version: "v1.0.0"}, {Path: "golang.org/x/net", Version: "v1.0.0"}}}
+	if inventory(info)["omitted"] != 2 {
+		t.Fatal("expected only public module")
+	}
+	info.Deps[0].Sum = "h1:other"
+	if inventory(info)["omitted"] != 3 {
+		t.Fatal("mismatched checksum")
 	}
 }

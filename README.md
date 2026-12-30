@@ -86,6 +86,8 @@ The SDK reads the Go version and linked modules using `debug.ReadBuildInfo`. It 
 
 Leave `LARAOWL_INSTANCE_ID` unset to use the hostname. For changing hostnames, assign a stable, distinct value to each concurrent replica of the same service, such as `web-01` and `web-02`. The inventory sends a SHA-256 digest of the identifier. Avoid secrets and customer data in this value.
 
+The Go SDK recognizes additional public modules when a matching version and checksum are already in the local Go checksum database lookup cache. It makes no network requests. For minimal containers without this cache, approve extra modules with `LARAOWL_PUBLIC_PACKAGES`. Set `LARAOWL_DISCOVER_PACKAGES=false` to disable cache discovery. Runtime `GOPRIVATE` and `GONOSUMDB` patterns take precedence. Use `LARAOWL_EXCLUDE_PACKAGES` for comma-separated exact package names to omit, including built-in packages. Runtime and framework reporting are configured separately. Issue and notification thresholds are managed on the v1.5.0 receiver.
+
 An unchanged inventory can send a heartbeat instead of the package list for up to 24 hours. Check **Insights → Dependencies** after the first scheduled report. The receiving server matches reported versions against its local advisory feeds. Missing coverage cannot establish that an application is free of vulnerabilities.
 
 ## Security events

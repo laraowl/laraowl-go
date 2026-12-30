@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path"
+	"path/filepath"
+	"regexp"
 	"runtime"
 	"runtime/debug"
 	"strings"
@@ -16,6 +19,62 @@ func monitorEnabled(name string) bool {
 	return s != "0" && !strings.EqualFold(s, "false")
 }
 
+func packageList(key string) map[string]bool {
+	names := map[string]bool{}
+	for _, name := range strings.Split(os.Getenv(key), ",") {
+		names[strings.TrimSpace(name)] = true
+	}
+	return names
+}
+
+var moduleName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_./-]{0,149}$`)
+var moduleVersion = regexp.MustCompile(`^v[0-9][a-zA-Z0-9.+_-]{0,63}$`)
+
+func privateModule(name string) bool {
+	for _, key := range []string{"GOPRIVATE", "GONOSUMDB"} {
+		for pattern := range packageList(key) {
+			prefix := name
+			for prefix != "." && prefix != "/" {
+				if ok, _ := path.Match(pattern, prefix); ok {
+					return true
+				}
+				prefix = path.Dir(prefix)
+			}
+		}
+	}
+	return false
+}
+
+// A build checksum alone can also belong to a private module. Only use
+// a matching public lookup already cached by the Go toolchain. Never fetch it.
+func cachedPublicModule(d *debug.Module) bool {
+	if d.Sum == "" || !monitorEnabled("DISCOVER_PACKAGES") {
+		return false
+	}
+	root := os.Getenv("GOMODCACHE")
+	if root == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return false
+		}
+		root = filepath.Join(home, "go", "pkg", "mod")
+	}
+	escape := func(s string) string {
+		var b strings.Builder
+		for _, c := range s {
+			if c >= 'A' && c <= 'Z' {
+				b.WriteByte('!')
+				c += 'a' - 'A'
+			}
+			b.WriteRune(c)
+		}
+		return b.String()
+	}
+	file := filepath.Join(root, "cache/download/sumdb/sum.golang.org/lookup", escape(d.Path+"@"+d.Version))
+	data, err := os.ReadFile(file)
+	return err == nil && strings.Contains(string(data), "\n"+d.Path+" "+d.Version+" "+d.Sum+"\n")
+}
+
 func inventory(info *debug.BuildInfo) record {
 	items := [][3]string{}
 	omitted := 0
@@ -23,9 +82,13 @@ func inventory(info *debug.BuildInfo) record {
 		items = append(items, [3]string{"stdlib", strings.TrimPrefix(runtime.Version(), "go"), "runtime"})
 	}
 	if monitorEnabled("CAPTURE_DEPENDENCIES") && info != nil {
-		public := "," + os.Getenv("LARAOWL_PUBLIC_PACKAGES") + ",go.laravel.com,github.com/laraowl/laraowl-go,go.opentelemetry.io/otel,go.opentelemetry.io/otel/sdk,golang.org/x/net,golang.org/x/crypto,golang.org/x/sys,google.golang.org/grpc,google.golang.org/protobuf,"
+		extra := packageList("LARAOWL_PUBLIC_PACKAGES")
+		exclude := packageList("LARAOWL_EXCLUDE_PACKAGES")
+		public := ",go.laravel.com,github.com/laraowl/laraowl-go,go.opentelemetry.io/otel,go.opentelemetry.io/otel/sdk,golang.org/x/net,golang.org/x/crypto,golang.org/x/sys,google.golang.org/grpc,google.golang.org/protobuf,"
 		for _, d := range info.Deps {
-			if d.Replace != nil || !strings.Contains(public, ","+d.Path+",") || !strings.HasPrefix(d.Version, "v") || len(d.Version) > 64 || len(d.Path) > 150 || len(items) >= 1000 {
+			if d == nil || d.Replace != nil || !moduleName.MatchString(d.Path) || strings.Contains(d.Path, "..") ||
+				!moduleVersion.MatchString(d.Version) || len(items) >= 1000 || exclude[d.Path] || privateModule(d.Path) ||
+				(!extra[d.Path] && !strings.Contains(public, ","+d.Path+",") && !cachedPublicModule(d)) {
 				omitted++
 				continue
 			}

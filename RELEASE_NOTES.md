@@ -1,5 +1,7 @@
 # LaraOwl Go SDK v0.2.0
 
+The Go SDK recognizes additional public modules when a matching version and checksum are already in the local Go checksum database lookup cache. It makes no network requests. For minimal containers without this cache, approve extra modules with `LARAOWL_PUBLIC_PACKAGES`. Set `LARAOWL_DISCOVER_PACKAGES=false` to disable cache discovery. Runtime `GOPRIVATE` and `GONOSUMDB` patterns take precedence. Use `LARAOWL_EXCLUDE_PACKAGES` for comma-separated exact package names to omit, including built-in packages. Runtime and framework reporting are configured separately. Issue and notification thresholds are managed on the v1.5.0 receiver.
+
 ## What changed
 
 - The Laravel Go integration observes sign-ins, rejected credentials, throttling, password resets and invalidated sessions. It recognizes typed authorization and rate-limit errors while preserving your existing responder. Use `Client.Security` for application-specific outcomes such as a confirmed MFA failure.
