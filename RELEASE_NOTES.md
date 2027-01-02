@@ -1,3 +1,28 @@
+# LaraOwl Go SDK v0.2.1
+
+## LaraOwl Doctor
+
+Run the new `laraowl-doctor` command inside the monitored Go module. It checks service settings, sampling, buffer limits and pending disk batches without starting a sender or replaying events. Use `laraowl.Doctor(ctx, cfg, true)` for programmatic configuration or `laraowl.DoctorFromEnv(ctx, true)` for exported settings.
+
+Doctor works offline by default. With `--test`, it sends an empty batch with a deliberately invalid ID. The expected HTTP 422 response confirms that the receiver accepted the project key. This check creates no monitoring event and cannot confirm processing or dashboard visibility. No Cloud or Community upgrade is required for Doctor. Older receivers may return an unrecognized response.
+
+## Upgrade from v0.2.0
+
+Use Go 1.27 or later in the monitored application. Export the service environment first. The CLI does not load a .env file.
+
+```sh
+go get github.com/laraowl/laraowl-go@v0.2.1
+go mod tidy
+go test ./...
+go run github.com/laraowl/laraowl-go/cmd/laraowl-doctor --test --report > doctor.json
+```
+
+Review `go.mod` and `go.sum`, then rebuild and restart the service. The CLI cannot inspect another process's memory.
+
+Review the [Doctor guide](https://docs.laraowl.com/sdks/doctor) for suggested fixes. The JSON report omits credentials, local paths, server URLs and event payloads. If you are skipping releases, also review the earlier receiver requirements below.
+
+---
+
 # LaraOwl Go SDK v0.2.0
 
 The Go SDK recognizes additional public modules when a matching version and checksum are already in the local Go checksum database lookup cache. It makes no network requests. For minimal containers without this cache, approve extra modules with `LARAOWL_PUBLIC_PACKAGES`. Set `LARAOWL_DISCOVER_PACKAGES=false` to disable cache discovery. Runtime `GOPRIVATE` and `GONOSUMDB` patterns take precedence. Use `LARAOWL_EXCLUDE_PACKAGES` for comma-separated exact package names to omit, including built-in packages. Runtime and framework reporting are configured separately. Issue and notification thresholds are managed on the v1.5.0 receiver.

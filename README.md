@@ -1,6 +1,6 @@
 # LaraOwl for Go
 
-> **Upgrading to v0.2.0?** [Follow the upgrade checklist](RELEASE_NOTES.md#upgrade-from-v010). Update Community to v1.5.0 and migrate first, or confirm Cloud accepts security events and inventory. On older receivers, set both `LARAOWL_CAPTURE_SECURITY_EVENTS=false` and `LARAOWL_DEPENDENCY_MONITORING=false` before upgrading. Older servers may reject mixed batches.
+> **Upgrading to v0.2.1?** [Follow the upgrade checklist](RELEASE_NOTES.md#upgrade-from-v020). Doctor needs no server upgrade. If you are upgrading from before v0.2.0, check the earlier receiver requirements in the release notes first.
 
 Trace Laravel Go requests, queries, jobs and errors in LaraOwl. The core client and Laravel adapter ship in a single Go module.
 
