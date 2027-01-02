@@ -172,6 +172,23 @@ Timeouts and transient responses (408, 429 and 5xx) allow up to three attempts w
 
 Set `LARAOWL_INGEST_SPOOL` to a private directory to retain transient failures on disk for automatic replay on startup and once per minute. The spool stores filtered JSON, scoped to the destination, service, environment and token. Each spool targets at most 64 batches and 32 MiB, with 24-hour expiry. Monitor sent and dropped counters and disk usage separately. Flows use a separate spool.
 
+## Diagnose an empty dashboard
+
+Run inside the module that depends on this SDK. Export the same environment variables as the application. The CLI does not load a .env file. For programmatic settings, call `laraowl.Doctor(ctx, cfg, true)` using the application's config.
+
+```sh
+go run github.com/laraowl/laraowl-go/cmd/laraowl-doctor
+go run github.com/laraowl/laraowl-go/cmd/laraowl-doctor --test --report > doctor.json
+```
+
+Doctor checks configuration, sampling, buffer limits and pending disk batches without starting a sender or replaying records. It cannot inspect another process's in-memory buffer.
+
+Without `--test`, Doctor stays offline. Add `--test` to check connectivity and the project key. It sends one empty POST to `/api/records` with a deliberately invalid batch ID. The current receiver authenticates before returning HTTP 422 with `Invalid batch ID.` Only that response confirms the key. Redirects are never followed. An unrecognized response leaves authentication unverified.
+
+No test event enters project statistics. `processing: unverified` means the check cannot confirm intake limits, queue processing, storage or dashboard visibility. If the key works, check the project and time range, delivery backlog and receiver workers.
+
+`--report` and `--json` print JSON without the token, destination, local paths, response body or customer records. Redirect stdout to save it. A `problem_` entry exits with code 1. Warnings flag settings worth reviewing, including zero sampling.
+
 ## Release detection
 
 Set `LARAOWL_RELEASE` to identify a deployment explicitly. Otherwise the SDK looks for an exact Git tag, CI build ID, commit SHA or application version. The SDK checks the main executable’s build information and the application checkout. For builds without this metadata, set `LARAOWL_COMMIT`, `LARAOWL_BRANCH` and `LARAOWL_REPOSITORY` alongside the release. The legacy `LARAOWL_DEPLOY` variable is also supported.
