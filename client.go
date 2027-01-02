@@ -56,15 +56,11 @@ func New(cfg Config) (*Client, error) {
 		return c, nil
 	}
 	capacity, timeout := ingestLimits()
-	u, err := url.Parse(cfg.ServerURL)
-	if err != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.ForceQuery ||
-		(u.Scheme != "https" && !(u.Scheme == "http" && (u.Hostname() == "127.0.0.1" || u.Hostname() == "::1" || u.Hostname() == "localhost"))) {
-		return nil, errors.New("invalid LaraOwl server URL (HTTPS required outside loopback)")
+	endpoint, err := recordsURL(cfg)
+	if err != nil {
+		return nil, err
 	}
-	if cfg.Token == "" || len(cfg.Token) > 64 || strings.ContainsAny(cfg.Token, " \r\n\t") || strings.TrimSpace(cfg.Service) == "" || len(cfg.Service) > 128 || len(cfg.Environment) > 64 || len(cfg.Deploy) > 128 {
-		return nil, errors.New("invalid LaraOwl token or service metadata")
-	}
-	cfg.ServerURL = strings.TrimRight(u.String(), "/") + "/api/records"
+	cfg.ServerURL = endpoint
 	c := &Client{
 		config: cfg, server: system.ServerName(), release: release.Discover(cfg.Deploy),
 		sender: transport.Sender{Token: cfg.Token, HTTP: &http.Client{
@@ -151,4 +147,16 @@ func (c *Client) post(ctx context.Context, url string, data record) bool {
 	}
 	ok, _ := c.sender.Send(ctx, url, body, identity(), false)
 	return ok
+}
+
+func recordsURL(cfg Config) (string, error) {
+	u, err := url.Parse(cfg.ServerURL)
+	if err != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.ForceQuery ||
+		(u.Scheme != "https" && !(u.Scheme == "http" && (u.Hostname() == "127.0.0.1" || u.Hostname() == "::1" || u.Hostname() == "localhost"))) {
+		return "", errors.New("invalid LaraOwl server URL (HTTPS required outside loopback)")
+	}
+	if cfg.Token == "" || len(cfg.Token) > 64 || strings.ContainsAny(cfg.Token, " \r\n\t") || strings.TrimSpace(cfg.Service) == "" || len(cfg.Service) > 128 || len(cfg.Environment) > 64 || len(cfg.Deploy) > 128 {
+		return "", errors.New("invalid LaraOwl token or service metadata")
+	}
+	return strings.TrimRight(u.String(), "/") + "/api/records", nil
 }

@@ -24,9 +24,13 @@ func option(key, fallback string) string {
 }
 
 func FromEnv() (*Client, error) {
-	return New(Config{ServerURL: option("LARAOWL_SERVER_URL", "https://app.laraowl.com"), Token: os.Getenv("LARAOWL_TOKEN"),
+	return New(environmentConfig())
+}
+
+func environmentConfig() Config {
+	return Config{ServerURL: option("LARAOWL_SERVER_URL", "https://app.laraowl.com"), Token: os.Getenv("LARAOWL_TOKEN"),
 		Service: option("LARAOWL_SERVICE_NAME", "laravel-go"), Environment: option("LARAOWL_ENVIRONMENT", option("APP_ENV", "production")),
-		Deploy: release.ReadLabel("LARAOWL_RELEASE", "LARAOWL_DEPLOY"), TrustTraceparent: os.Getenv("LARAOWL_ACCEPT_TRACEPARENT") == "true"})
+		Deploy: release.ReadLabel("LARAOWL_RELEASE", "LARAOWL_DEPLOY"), TrustTraceparent: os.Getenv("LARAOWL_ACCEPT_TRACEPARENT") == "true"}
 }
 
 // Enabled lets applications skip setup entirely when monitoring is disabled.

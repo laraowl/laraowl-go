@@ -19,8 +19,7 @@ func Directory(variable, prefix string, scope ...string) (string, error) {
 	if base == "" {
 		return "", nil
 	}
-	name := fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(scope, "\x00"))))
-	path := filepath.Join(base, prefix+name)
+	path := Path(base, prefix, scope...)
 	if err := os.MkdirAll(path, 0700); err != nil {
 		return "", err
 	}
@@ -93,4 +92,9 @@ func (c *Store) Replay(send func(string, []byte, int, bool)) {
 		}
 		send(id, body, len(b.Records), true)
 	}
+}
+
+// Path computes the scoped directory without creating it.
+func Path(base, prefix string, scope ...string) string {
+	return filepath.Join(base, prefix+fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(scope, "\x00")))))
 }
